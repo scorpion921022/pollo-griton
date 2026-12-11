@@ -7,6 +7,10 @@ Un juego de plataformas arcade en el que **tu voz es el mando**:
 
 Está hecho con Three.js en estilo plano 2D: pilares con césped, agua y bolas de pinchos. La **cámara frontal se usa de fondo**, así que tú sales detrás del juego, como en un filtro. Puedes desactivarla con el botón 📷 del menú; entonces se ve un fondo de montañas al atardecer. Funciona **en una red local sin internet** y también se puede desplegar en **Render**.
 
+## Personajes
+
+Hay 10 personajes originales, dibujados como dibujos vectoriales y animados: **Pollo, Pato, Pingüino, Rana, Cerdito, Gato, Vaca, Oveja, Zorro y Búho**. Abren la boca o el pico según tu voz, parpadean, mueven las patas, las alas y la cola. El personaje se elige en el menú y en multijugador los demás lo ven.
+
 ## Modos
 
 | Modo | Qué es |
@@ -91,7 +95,8 @@ src/game/Game.ts       Bucle, cámara, simulación con paso fijo, jugadores remo
 src/world/levels.ts    Los 8 niveles y el generador infinito con semilla
 src/world/physics.ts   Física 2D del pollo (voz → caminar/saltar)
 src/world/WorldView.ts Plataformas, pinchos, huevos, banderas y cielo con rayos
-src/entities/Chicken.ts Pollo procedural cartoon (abre el pico cuando gritas)
+src/entities/art.ts     Dibujos vectoriales de los 10 personajes (Canvas2D)
+src/entities/Critter.ts Rig animado (patas, alas, boca con la voz, parpadeo)
 src/audio/Voice.ts     Micrófono → volumen normalizado y calibración
 src/audio/Sfx.ts       Efectos de sonido sintetizados (no hay archivos)
 ```

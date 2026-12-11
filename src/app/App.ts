@@ -1,6 +1,7 @@
 import { Sfx } from '../audio/Sfx';
 import { Voice } from '../audio/Voice';
 import { CameraBg } from './CameraBg';
+import { CHARACTERS, getCharacter, portrait } from '../entities/art';
 import { Game, type HudState, type RunResult } from '../game/Game';
 import { Net, type PeerState, type ResultRow, type RoomInfo, type RoomSummary } from '../net/Net';
 import { LEVELS } from '../world/levels';
@@ -43,6 +44,7 @@ export class App {
   private progress: Progress;
   private name: string;
   private color: string;
+  private char: string;
   private currentLevel = 1;
   private keyWalk = false;
   private keyJumpHeld = 0; // seconds held, <0 when released
@@ -57,6 +59,7 @@ export class App {
     this.progress = this.loadProgress();
     this.name = localStorage.getItem('cs.name') || '';
     this.color = localStorage.getItem('cs.color') || COLORS[Math.floor(Math.random() * COLORS.length)];
+    this.char = getCharacter(localStorage.getItem('cs.char') || 'pollo').id;
 
     document.documentElement.style.setProperty('--walk', `${TUNING.walkThreshold * 100}%`);
     document.documentElement.style.setProperty('--jump', `${TUNING.jumpThreshold * 100}%`);
@@ -69,6 +72,7 @@ export class App {
       onNetState: (s, dist) => this.net.send('state', { s, dist }),
     }, this.sfx);
     this.game.setMyColor(this.color);
+    this.game.setMyCharacter(this.char);
 
     this.bindMenu();
     this.bindMic();
@@ -206,6 +210,26 @@ export class App {
       });
       sw.appendChild(b);
     }
+    const strip = $('#char-strip');
+    for (const def of CHARACTERS) {
+      const b = document.createElement('button');
+      b.className = 'char-btn' + (def.id === this.char ? ' on' : '');
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-label', def.name);
+      b.title = def.name;
+      b.innerHTML = `<img alt="" src="${portrait(def, 120)}" />`;
+      b.addEventListener('click', () => {
+        this.char = def.id;
+        localStorage.setItem('cs.char', def.id);
+        strip.querySelectorAll('.char-btn').forEach((x) => x.classList.toggle('on', x === b));
+        $('#char-name').textContent = def.name;
+        this.game.setMyCharacter(def.id);
+        this.sfx.click();
+      });
+      strip.appendChild(b);
+    }
+    $('#char-name').textContent = getCharacter(this.char).name;
+    strip.querySelector<HTMLElement>('.char-btn.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
     document.querySelectorAll<HTMLElement>('[data-go]').forEach((el) =>
       el.addEventListener('click', () => {
         this.sfx.unlock();
@@ -611,7 +635,7 @@ export class App {
   private async enterMp(): Promise<void> {
     try {
       await this.net.connect();
-      this.net.send('hello', { name: this.displayName(), color: this.color });
+      this.net.send('hello', { name: this.displayName(), color: this.color, char: this.char });
       $('#net-dot').classList.add('on');
     } catch {
       $('#net-dot').classList.remove('on');
@@ -658,7 +682,7 @@ export class App {
       const first = !this.room;
       this.room = m.room;
       if (this.inMatch) {
-        for (const p of m.room.players) if (p.id !== this.net.id) this.game.addRemote(p.id, p.name, p.color);
+        for (const p of m.room.players) if (p.id !== this.net.id) this.game.addRemote(p.id, p.name, p.color, p.char);
         return;
       }
       if (first || this.screen === 'mp' || this.screen === 'lobby') {
@@ -732,7 +756,7 @@ export class App {
     } else {
       this.game.loadEndless(room.seed, true);
     }
-    for (const p of room.players) if (p.id !== this.net.id) this.game.addRemote(p.id, p.name, p.color);
+    for (const p of room.players) if (p.id !== this.net.id) this.game.addRemote(p.id, p.name, p.color, p.char);
     this.show('play');
     this.countdown(countdown, () => this.game.go());
   }

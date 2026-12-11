@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Loop } from '../core/Loop';
 import { createRenderer } from '../core/Renderer';
-import { Chicken } from '../entities/Chicken';
+import { Critter } from '../entities/Critter';
 import type { PeerState } from '../net/Net';
 import { EndlessGenerator, LEVELS, type LevelDef, type Point } from '../world/levels';
 import { Particles } from '../world/Particles';
@@ -35,7 +35,7 @@ export interface RunResult {
 }
 
 interface Remote {
-  chicken: Chicken;
+  chicken: Critter;
   color: string;
   name: string;
   lane: number;
@@ -69,7 +69,7 @@ export class Game {
   private readonly backdrop: Backdrop;
   private readonly water = new Water();
   private readonly particles = new Particles();
-  private chicken: Chicken;
+  private chicken: Critter;
   private readonly body = new ChickenBody();
   private readonly remotes = new Map<string, Remote>();
   private readonly events: SimEvent[] = [];
@@ -99,6 +99,7 @@ export class Game {
   private menuWalk = 0;
   paused = false;
   myColor = '#2f8cff';
+  myChar = 'pollo';
   private pausedForScreenshot = false;
 
   constructor(
@@ -115,7 +116,8 @@ export class Game {
     this.water.root.position.z = 2.5;
     this.scene.add(this.camera, this.backdrop.root, this.world.root, this.water.root, this.particles.root);
 
-    this.chicken = new Chicken(this.myColor);
+    this.chicken = new Critter(this.myChar);
+    this.chicken.group.scale.setScalar(1.08);
     this.scene.add(this.chicken.group);
     this.loadMenu();
     this.resize();
@@ -127,11 +129,16 @@ export class Game {
   }
 
   setMyColor(color: string): void {
-    if (color === this.myColor) return;
     this.myColor = color;
+  }
+
+  setMyCharacter(id: string): void {
+    if (id === this.myChar) return;
+    this.myChar = id;
     this.scene.remove(this.chicken.group);
     this.chicken.dispose();
-    this.chicken = new Chicken(color);
+    this.chicken = new Critter(id);
+    this.chicken.group.scale.setScalar(1.08);
     this.scene.add(this.chicken.group);
   }
 
@@ -203,9 +210,9 @@ export class Game {
 
   /* ----------------------------- remotes ----------------------------- */
 
-  addRemote(id: string, name: string, color: string): void {
+  addRemote(id: string, name: string, color: string, char = 'pollo'): void {
     if (this.remotes.has(id)) return;
-    const chicken = new Chicken(color, { name });
+    const chicken = new Critter(char, { name, color });
     const lane = this.remotes.size + 1;
     this.scene.add(chicken.group);
     const spawn = this.level?.spawn ?? { x: 0, y: 0 };
@@ -526,7 +533,7 @@ export class Game {
       this.renderer.setSize(w, h, false);
     }
     const aspect = w / h;
-    this.viewH = Math.max(10, 8.5 / aspect);
+    this.viewH = Math.max(8.6, 8 / aspect);
     this.viewW = this.viewH * aspect;
     this.camera.left = -this.viewW / 2;
     this.camera.right = this.viewW / 2;

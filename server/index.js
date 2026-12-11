@@ -157,7 +157,7 @@ function roomInfo(room) {
     level: room.level,
     seed: room.seed,
     state: room.state,
-    players: [...room.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color })),
+    players: [...room.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, char: p.char })),
   };
 }
 function roomList() {
@@ -239,6 +239,7 @@ function onMessage(c, msg) {
     case 'hello':
       c.name = String(msg.name || 'Pollo').replace(/[<>]/g, '').slice(0, 16) || 'Pollo';
       c.color = /^#[0-9a-f]{6}$/i.test(msg.color) ? msg.color : '#2f8cff';
+      c.char = /^[a-z]{2,12}$/.test(msg.char) ? msg.char : 'pollo';
       send(c, { type: 'rooms', rooms: roomList() });
       break;
     case 'listRooms':
@@ -350,7 +351,7 @@ function onMessage(c, msg) {
 
 function joinRoom(c, room) {
   c.room = room.code;
-  room.players.set(c.id, { id: c.id, name: c.name, color: c.color, finished: false, out: false, time: null, distance: 0, eggs: 0 });
+  room.players.set(c.id, { id: c.id, name: c.name, color: c.color, char: c.char, finished: false, out: false, time: null, distance: 0, eggs: 0 });
   pushRoom(room);
   pushRoomList();
 }
@@ -360,7 +361,7 @@ function attachWs(server) {
   server.on('upgrade', (req, socket, head) => {
     if (!req.url.startsWith('/ws')) return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => {
-      const c = { id: 'p' + nextId++, ws, name: 'Pollo', color: '#2f8cff', room: null, alive: true };
+      const c = { id: 'p' + nextId++, ws, name: 'Pollo', color: '#2f8cff', char: 'pollo', room: null, alive: true };
       clients.set(c.id, c);
       send(c, { type: 'welcome', id: c.id });
       ws.on('pong', () => (c.alive = true));

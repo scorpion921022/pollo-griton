@@ -1120,3 +1120,130 @@ body.camera-on #app {
 .small-meter {
   height: 22px;
 }
+
+/* ---------- Character picker ---------- */
+.char-pick {
+  background: rgba(255, 255, 255, 0.78);
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  padding: 6px 8px 8px;
+  margin-bottom: 14px;
+}
+
+.char-name {
+  display: block;
+  font-weight: 900;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.char-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 2px;
+  scrollbar-width: thin;
+}
+
+.char-btn {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  border: 3px solid transparent;
+  background: rgba(255, 255, 255, 0.6);
+  padding: 2px;
+  cursor: pointer;
+  scroll-snap-align: center;
+  transition: transform 0.1s;
+}
+
+.char-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.char-btn.on {
+  border-color: var(--ink);
+  background: var(--yellow);
+  transform: scale(1.06);
+}
+
+@media (max-height: 520px) {
+  .char-btn {
+    width: 48px;
+    height: 48px;
+  }
+  .char-name {
+    display: none;
+  }
+}
+
+/* Center screens without clipping the top when content is taller than the viewport. */
+.screen {
+  align-items: flex-start;
+}
+
+.screen > .menu-card,
+.screen > .panel {
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.logo {
+  font-size: clamp(44px, 9vw, 78px);
+}
+
+.tagline {
+  margin: 10px 0 12px;
+}
+
+.profile {
+  margin-bottom: 10px;
+}
+
+.logo {
+  padding-top: 0.18em;
+}
+
+@media (max-height: 780px) {
+  .logo {
+    font-size: clamp(40px, 7vw, 60px);
+  }
+  .profile {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .profile .field {
+    margin: 0;
+  }
+  .profile input {
+    width: 150px;
+  }
+  .swatches {
+    max-width: 170px;
+    padding-bottom: 0;
+  }
+  .swatch {
+    width: 26px;
+    height: 26px;
+  }
+  .menu-buttons {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .menu-buttons .btn.big {
+    font-size: 17px;
+    padding: 10px 8px;
+  }
+  .menu-buttons .btn i {
+    display: block;
+    margin: 0 0 2px;
+  }
+  .menu-foot {
+    margin-top: 10px;
+  }
+}
