@@ -17,7 +17,7 @@ export const TUNING = {
   relandCooldown: 0.1,
   halfWidth: 0.34,
   height: 0.95,
-  killY: -7,
+  killY: -2.6,
 };
 
 export const STEP = 1 / 60;
@@ -57,6 +57,7 @@ export class ChickenBody {
   vy = 0;
   grounded = false;
   dead = false;
+  deathCause: 'fall' | 'spike' = 'fall';
   ground: LiveSolid | null = null;
   private coyote = 0;
   private jumping = false;
@@ -160,7 +161,9 @@ export class ChickenBody {
     this.maxX = Math.max(this.maxX, this.x);
 
     // Hazards.
-    if (this.y < TUNING.killY || this.hitsSpike(spikes)) {
+    const spiked = this.hitsSpike(spikes);
+    if (this.y < TUNING.killY || spiked) {
+      this.deathCause = spiked ? 'spike' : 'fall';
       this.dead = true;
       events.push('die');
     }
@@ -221,7 +224,7 @@ export class ChickenBody {
   private hitsSpike(spikes: Spike[]): boolean {
     const hw = TUNING.halfWidth - 0.08;
     for (const sp of spikes) {
-      if (this.x + hw > sp.x + 0.08 && this.x - hw < sp.x + sp.w - 0.08 && this.y < sp.y + 0.45 && this.y + TUNING.height > sp.y) {
+      if (this.x + hw > sp.x + 0.08 && this.x - hw < sp.x + sp.w - 0.08 && this.y < sp.y + 0.78 && this.y + TUNING.height > sp.y) {
         return true;
       }
     }

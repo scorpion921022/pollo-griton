@@ -187,14 +187,14 @@ function level7(): LevelDef {
 
 function level8(): LevelDef {
   const b = new Builder();
-  b.ground(10).gap(4).ground(2.6, 1.6).gap(4).ground(2.6, 3).spike(-0.8, 3, 0.6).gap(4)
+  b.ground(10).gap(4).ground(2.6, 1.6).gap(4).ground(2.6, 3).gap(3.6)
     .ground(6, 1).spike(-3.4, 1, 1.4).checkpoint(-5.4, 1).float(1, 2.6, 2, { dx: 3, period: 3 })
     .float(7, 4.2, 2, { dy: 2, period: 2.6, phase: 1 }).egg(8, 7.8).gap(10.6).ground(3, 3.2)
     .gap(4).ground(8, 1.6).spike(-6, 1.6, 1).spike(-3.6, 1.6, 1).spike(-1.4, 1.6, 0.8)
-    .checkpoint(-7.6, 1.6).gap(4.2).ground(2.2, 3.4).gap(4.2).ground(2.2, 4.8).egg(1.1, 6.6)
-    .gap(4.2).ground(4, 2.4).checkpoint(2, 2.4).float(1, 2.4, 2, { dx: 3.4, period: 2.8 })
+    .checkpoint(-7.6, 1.6).gap(3.7).ground(2.2, 3.4).gap(3.7).ground(2.2, 4.8).egg(1.1, 6.6)
+    .gap(3.7).ground(4, 2.4).checkpoint(2, 2.4).float(1, 2.4, 2, { dx: 3.4, period: 2.8 })
     .float(8.6, 3.8, 1.8, { dx: 2.4, period: 2.4, phase: 2 }).gap(14.4).ground(3, 2.6)
-    .egg(1.5, 4.6).gap(4.2).ground(8, 1.4).spike(-4.8, 1.4, 1.2);
+    .egg(1.5, 4.6).gap(3.7).ground(8, 1.4).spike(-4.8, 1.4, 1.2);
   return finishLevel(8, 'El gallinero final', 'Solo para gargantas de acero', b, 1.4, SKY_NIGHT);
 }
 

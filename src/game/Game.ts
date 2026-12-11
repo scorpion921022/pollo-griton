@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { Loop } from '../core/Loop';
-import { createRenderer, resizeRenderer } from '../core/Renderer';
+import { createRenderer } from '../core/Renderer';
 import { Chicken } from '../entities/Chicken';
 import type { PeerState } from '../net/Net';
 import { EndlessGenerator, LEVELS, type LevelDef, type Point } from '../world/levels';
 import { Particles } from '../world/Particles';
 import { ChickenBody, STEP, TUNING, type SimEvent } from '../world/physics';
-import { Scenery, WorldView } from '../world/WorldView';
+import { Backdrop, WATER_Y, Water, WorldView } from '../world/WorldView';
 import type { Sfx } from '../audio/Sfx';
 
 export type Mode = 'menu' | 'level' | 'endless';
@@ -31,6 +31,7 @@ export interface RunResult {
   eggsTotal: number;
   distance: number;
   deaths: number;
+  cause: 'fall' | 'spike';
 }
 
 interface Remote {
@@ -56,17 +57,18 @@ export interface GameCallbacks {
   onNetState?(s: Omit<PeerState, 'id'>, distance: number): void;
 }
 
-const CAM_OFFSET = new THREE.Vector3(3.2, 2.2, 15);
 
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+  readonly camera = new THREE.OrthographicCamera(-8, 8, 5, -5, 0.1, 100);
+  private viewW = 16;
+  private viewH = 10;
   private readonly loop = new Loop((d, e) => this.update(d, e), () => this.render());
   private readonly world = new WorldView();
-  private readonly scenery: Scenery;
+  private readonly backdrop: Backdrop;
+  private readonly water = new Water();
   private readonly particles = new Particles();
-  private readonly sun = new THREE.DirectionalLight('#fff4d6', 2.3);
   private chicken: Chicken;
   private readonly body = new ChickenBody();
   private readonly remotes = new Map<string, Remote>();
@@ -106,28 +108,17 @@ export class Game {
   ) {
     this.renderer = createRenderer(canvas);
     this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.scenery = new Scenery(this.camera);
-    this.scene.add(this.camera, this.scenery.root, this.world.root, this.particles.root);
-
-    this.scene.add(new THREE.HemisphereLight('#fff8e6', '#7fa35a', 1.6));
-    this.sun.position.set(-6, 14, 10);
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
-    const sc = this.sun.shadow.camera;
-    sc.left = -16;
-    sc.right = 16;
-    sc.top = 10;
-    sc.bottom = -10;
-    sc.near = 1;
-    sc.far = 40;
-    this.sun.shadow.bias = -0.0008;
-    this.scene.add(this.sun, this.sun.target);
+    this.renderer.shadowMap.enabled = false;
+    this.renderer.setClearColor(0x000000, 0);
+    this.backdrop = new Backdrop(this.camera);
+    this.particles.root.position.z = 1.6;
+    this.water.root.position.z = 2.5;
+    this.scene.add(this.camera, this.backdrop.root, this.world.root, this.water.root, this.particles.root);
 
     this.chicken = new Chicken(this.myColor);
     this.scene.add(this.chicken.group);
     this.loadMenu();
-    resizeRenderer(this.renderer, this.camera, 2);
+    this.resize();
     this.installTestHooks();
   }
 
@@ -148,7 +139,6 @@ export class Game {
 
   private resetCommon(): void {
     this.world.clear();
-    this.scenery.clear();
     this.chunkEnds.clear();
     this.endless = null;
     this.level = null;
@@ -170,8 +160,6 @@ export class Game {
     this.mode = 'menu';
     this.mp = false;
     this.world.addPiece(0, [{ x: -30, y: 0, w: 400, h: 8, kind: 'ground' }], [], []);
-    this.scenery.populate(-40, 420, 3);
-    this.scenery.setSky(['#ffc94d', '#fff0b8']);
     this.body.reset(0, 0);
     this.menuWalk = 0;
     this.snapCamera();
@@ -185,8 +173,6 @@ export class Game {
     this.world.addPiece(0, def.solids, def.spikes, def.eggs, def.id);
     this.world.addCheckpoints(def.checkpoints);
     this.world.addFinish(def.finish);
-    this.scenery.populate(-30, def.finish.x + 40, def.id * 13);
-    this.scenery.setSky(def.sky, def.id >= 7);
     this.checkpoint = { ...def.spawn };
     this.body.reset(def.spawn.x, def.spawn.y + 0.5);
     this.snapCamera();
@@ -198,8 +184,6 @@ export class Game {
     this.mp = mp;
     this.endless = new EndlessGenerator(seed);
     this.streamChunks();
-    this.scenery.populate(-30, 300, seed % 1000);
-    this.scenery.setSky(['#ffc94d', '#fff0b8']);
     this.body.reset(0, 0.5);
     this.snapCamera();
   }
@@ -225,7 +209,7 @@ export class Game {
     const lane = this.remotes.size + 1;
     this.scene.add(chicken.group);
     const spawn = this.level?.spawn ?? { x: 0, y: 0 };
-    chicken.group.position.set(spawn.x, spawn.y, -lane * 0.22);
+    chicken.group.position.set(spawn.x, spawn.y, 1.45 - lane * 0.01);
     this.remotes.set(id, { chicken, color, name, lane, a: null, b: null, recvA: 0, recvB: 0, x: spawn.x, y: spawn.y, out: false, finished: false });
   }
 
@@ -261,7 +245,7 @@ export class Game {
 
   private update(delta: number, elapsed: number): void {
     this.frame += 1;
-    resizeRenderer(this.renderer, this.camera, 2);
+    this.resize();
     if (this.pausedForScreenshot) return;
     const dt = this.paused ? 0 : delta;
     this.visualTime += dt;
@@ -271,11 +255,12 @@ export class Game {
     else if (!this.paused) this.updatePlay(dt);
 
     this.world.update(this.mode === 'menu' ? this.visualTime : this.simTime, dt);
-    this.scenery.update(this.visualTime, dt);
     this.particles.update(dt);
     this.updateChickenVisual(dt, elapsed);
     this.updateRemotes(dt, elapsed);
     this.updateCamera(dt);
+    this.water.update(this.visualTime, this.camTarget.x, this.viewW);
+    this.backdrop.update(this.camTarget.x);
     if (this.mode !== 'menu') this.emitHud();
   }
 
@@ -391,6 +376,7 @@ export class Game {
       eggsTotal: this.eggsTotal,
       distance: this.distance,
       deaths: this.deaths,
+      cause: this.body.deathCause,
     };
   }
 
@@ -425,6 +411,18 @@ export class Game {
         spin: (Math.random() - 0.5) * 8,
       });
     }
+    if (b.deathCause === 'fall') {
+      for (let i = 0; i < 14; i += 1) {
+        this.particles.emit('dust', b.x + (Math.random() - 0.5) * 0.8, WATER_Y + 0.2, 1, {
+          vx: (Math.random() - 0.5) * 3,
+          vy: 3 + Math.random() * 4,
+          gravity: 14,
+          life: 0.8,
+          size: 0.35,
+          color: '#bfe6ff',
+        });
+      }
+    }
     if (this.mode === 'menu') {
       this.body.reset(0, 0);
       return;
@@ -457,7 +455,6 @@ export class Game {
       this.world.addPiece(c.index, c.solids, c.spikes, c.eggs, c.index + 11);
       this.chunkEnds.set(c.index, c.endX);
       furthest = c.endX;
-      if (c.index % 6 === 5) this.scenery.populate(c.startX + 200, c.endX + 300, c.index);
     }
     const behind = this.minFollowX() - 30;
     for (const [id, end] of this.chunkEnds) {
@@ -478,7 +475,7 @@ export class Game {
 
   private updateChickenVisual(dt: number, elapsed: number): void {
     const b = this.body;
-    this.chicken.group.position.set(b.x, b.y, 0);
+    this.chicken.group.position.set(b.x, b.y, 1.5);
     this.chicken.update(dt, elapsed, { speed: b.vx, vy: b.vy, grounded: b.grounded, voice: this.voice, dead: b.dead });
     // Music notes from the beak when screaming (like the cartoon).
     this.noteTimer -= dt;
@@ -507,16 +504,49 @@ export class Game {
       }
       r.x = THREE.MathUtils.lerp(r.x, x, Math.min(1, dt * 18));
       r.y = THREE.MathUtils.lerp(r.y, y, Math.min(1, dt * 18));
-      r.chicken.group.position.set(r.x, r.y, -r.lane * 0.22);
+      r.chicken.group.position.set(r.x, r.y, 1.45 - r.lane * 0.01);
       r.chicken.group.visible = !(r.out && r.y < TUNING.killY + 1);
       r.chicken.update(dt, elapsed, { speed: r.b.vx, vy: r.b.vy, grounded: !!r.b.g, voice: r.b.v, dead: !!r.b.d && this.mode === 'endless' });
     }
   }
 
+  /** Camera feed behind a transparent canvas: hide the painted backdrop. */
+  setCameraMode(on: boolean): void {
+    this.backdrop.setVisible(!on);
+  }
+
+  /** Orthographic view: ~10 units tall in landscape, at least 8.5 units wide in portrait. */
+  private resize(): void {
+    const canvas = this.renderer.domElement;
+    const w = Math.max(1, canvas.clientWidth);
+    const h = Math.max(1, canvas.clientHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      this.renderer.setPixelRatio(dpr);
+      this.renderer.setSize(w, h, false);
+    }
+    const aspect = w / h;
+    this.viewH = Math.max(10, 8.5 / aspect);
+    this.viewW = this.viewH * aspect;
+    this.camera.left = -this.viewW / 2;
+    this.camera.right = this.viewW / 2;
+    this.camera.top = this.viewH / 2;
+    this.camera.bottom = -this.viewH / 2;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private targetFor(fx: number, fy: number): { x: number; y: number } {
+    // Chicken sits ~30% from the left; water stays at the bottom unless we climb high.
+    const x = fx + this.viewW * 0.2;
+    const minY = WATER_Y - 0.9 + this.viewH / 2;
+    const y = Math.max(minY, fy + 1 - this.viewH * 0.12);
+    return { x, y };
+  }
+
   private snapCamera(): void {
-    this.camTarget.set(this.body.x + CAM_OFFSET.x, Math.max(1.2, this.body.y + CAM_OFFSET.y), 0);
-    this.camera.position.set(this.camTarget.x, this.camTarget.y + 0.6, CAM_OFFSET.z);
-    this.camera.lookAt(this.camTarget.x, this.camTarget.y - 0.6, 0);
+    const t = this.targetFor(this.body.x, this.body.y);
+    this.camTarget.set(t.x, t.y, 0);
+    this.camera.position.set(t.x, t.y, 20);
   }
 
   private updateCamera(dt: number): void {
@@ -531,23 +561,17 @@ export class Game {
       }
     }
     if (this.body.dead && !this.spectating) fy = Math.max(fy, this.checkpoint.y);
-    const tx = fx + CAM_OFFSET.x;
-    const ty = Math.max(1.4, fy * 0.7 + CAM_OFFSET.y);
-    const k = 1 - Math.exp(-dt * 5);
-    this.camTarget.x += (tx - this.camTarget.x) * k;
-    this.camTarget.y += (ty - this.camTarget.y) * (1 - Math.exp(-dt * 3));
-    this.camera.position.set(this.camTarget.x, this.camTarget.y + 0.6, CAM_OFFSET.z);
-    this.camera.lookAt(this.camTarget.x, this.camTarget.y - 0.6, 0);
-    // Trauma shake (squared), plus a tiny voice rumble.
+    const t = this.targetFor(fx, fy);
+    this.camTarget.x += (t.x - this.camTarget.x) * (1 - Math.exp(-dt * 5));
+    this.camTarget.y += (t.y - this.camTarget.y) * (1 - Math.exp(-dt * 3));
+    this.camera.position.set(this.camTarget.x, this.camTarget.y, 20);
     this.trauma = Math.max(0, this.trauma - dt * 1.6);
     const shake = this.trauma * this.trauma + Math.max(0, this.voice - 0.75) * 0.08;
     if (shake > 0) {
-      const t = this.visualTime * 40;
-      this.camera.position.x += Math.sin(t * 1.3) * 0.4 * shake;
-      this.camera.position.y += Math.sin(t * 1.7 + 2) * 0.4 * shake;
+      const tt = this.visualTime * 40;
+      this.camera.position.x += Math.sin(tt * 1.3) * 0.4 * shake;
+      this.camera.position.y += Math.sin(tt * 1.7 + 2) * 0.4 * shake;
     }
-    this.sun.position.set(this.camTarget.x - 6, 14, 10);
-    this.sun.target.position.set(this.camTarget.x, 0, 0);
   }
 
   private emitHud(): void {

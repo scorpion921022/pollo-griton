@@ -5,7 +5,7 @@ Un juego de plataformas arcade en el que **tu voz es el mando**:
 - **Habla o cacarea** → el pollo camina (más fuerte = más rápido).
 - **¡GRITA!** → el pollo salta (cuanto más fuerte gritas, más alto salta).
 
-Está hecho con Three.js (2.5D, sombreado cartoon). Funciona **en una red local sin internet** y también se puede desplegar en **Render**.
+Está hecho con Three.js en estilo plano 2D: pilares con césped, agua y bolas de pinchos. La **cámara frontal se usa de fondo**, así que tú sales detrás del juego, como en un filtro. Puedes desactivarla con el botón 📷 del menú; entonces se ve un fondo de montañas al atardecer. Funciona **en una red local sin internet** y también se puede desplegar en **Render**.
 
 ## Modos
 
@@ -44,7 +44,7 @@ Red local:  http://192.168.1.10:3000
 https://192.168.1.10:3443
 ```
 
-> **Importante (micrófono):** los navegadores solo dejan usar el micrófono en `localhost` o con **HTTPS**. Por eso el servidor también abre `https://…:3443` con un certificado autofirmado, que se genera solo en `data/cert/`. La primera vez el navegador mostrará un aviso de seguridad: pulsa *Avanzado → Continuar*. Las salas son las mismas entres por http o por https.
+> **Importante (micrófono y cámara):** los navegadores solo dejan usar el micrófono y la cámara en `localhost` o con **HTTPS**. Por eso el servidor también abre `https://…:3443` con un certificado autofirmado, que se genera solo en `data/cert/`. La primera vez el navegador mostrará un aviso de seguridad: pulsa *Avanzado → Continuar*. Las salas son las mismas entres por http o por https.
 
 Variables opcionales: `PORT` (3000), `HTTPS_PORT` (3443), `NO_HTTPS=1` para desactivar HTTPS, y `DATA_DIR`, que es donde se guardan los récords y el certificado.
 

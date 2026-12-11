@@ -855,7 +855,7 @@ kbd {
   height: 92px;
   border-radius: 50%;
   border: 4px solid var(--ink);
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.55);
   font-size: 32px;
   box-shadow: 0 5px 0 var(--ink);
   display: flex;
@@ -872,7 +872,7 @@ kbd {
 }
 
 .touch-btn.jump {
-  background: rgba(255, 210, 58, 0.92);
+  background: rgba(255, 210, 58, 0.6);
   width: 104px;
   height: 104px;
 }
@@ -1010,4 +1010,113 @@ kbd {
   * {
     animation: none !important;
   }
+}
+
+/* ---------- Camera background & flat style ---------- */
+#camera-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: none;
+  background: #000;
+}
+
+body.camera-on #camera-bg {
+  display: block;
+}
+
+body.camera-on #app {
+  background: #000;
+}
+
+.hud-big {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(64px, 14vw, 120px);
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  -webkit-text-stroke: 6px #141414;
+  paint-order: stroke fill;
+  text-shadow: 0 6px 0 #141414;
+  font-variant-numeric: tabular-nums;
+}
+
+.over-sub {
+  margin: -6px 0 0;
+  font-weight: 900;
+  color: #fff;
+  background: var(--red);
+  border: 3px solid var(--ink);
+  border-radius: 99px;
+  padding: 6px 12px;
+  justify-self: center;
+}
+
+.over-sub:empty {
+  display: none;
+}
+
+#ov-over h2 {
+  font-size: 34px;
+  color: #fff;
+  -webkit-text-stroke: 5px var(--ink);
+  paint-order: stroke fill;
+}
+
+/* ---------- Noise gate ---------- */
+.meter.gated {
+  --gate: 12%;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.meter-zone.noise {
+  left: 0;
+  width: var(--gate);
+  background: repeating-linear-gradient(45deg, #e6dccd 0 6px, #d6cab8 6px 12px);
+}
+
+.meter-gate {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: var(--gate);
+  width: 4px;
+  margin-left: -2px;
+  background: var(--ink);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.meter-gate span {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 900;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 6px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+.big-meter.gated {
+  overflow: visible;
+  margin-top: 26px;
+}
+
+.big-meter.gated .meter-gate span {
+  margin-bottom: 4px;
+}
+
+.small-meter {
+  height: 22px;
 }

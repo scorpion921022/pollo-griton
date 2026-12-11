@@ -11,11 +11,12 @@ export function getToonRamp(): THREE.DataTexture {
   return toonRamp;
 }
 
-export function toon(color: THREE.ColorRepresentation): THREE.MeshToonMaterial {
-  return new THREE.MeshToonMaterial({ color, gradientMap: getToonRamp() });
+/** Flat unlit cartoon material (the outline hull does the shading work). */
+export function toon(color: THREE.ColorRepresentation): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({ color });
 }
 
-const OUTLINE = new THREE.MeshBasicMaterial({ color: '#2b1d14', side: THREE.BackSide });
+const OUTLINE = new THREE.MeshBasicMaterial({ color: '#141414', side: THREE.BackSide });
 
 function withOutline(mesh: THREE.Mesh, thickness = 1.07): THREE.Group {
   const g = new THREE.Group();
@@ -55,7 +56,7 @@ export class Chicken {
   private label: THREE.Sprite | null = null;
 
   constructor(accent: string = '#2f8cff', opts: { name?: string; ghost?: boolean } = {}) {
-    const white = toon('#fffaf0');
+    const white = toon('#ffffff');
     const red = toon('#ff3b30');
     const beakMat = toon('#ffb21e');
     const legMat = toon('#ff8a1e');
@@ -182,7 +183,7 @@ export class Chicken {
     if (opts.ghost) {
       for (const m of this.materials) {
         m.transparent = true;
-        (m as THREE.MeshToonMaterial).opacity = 0.85;
+        (m as THREE.MeshBasicMaterial).opacity = 0.85;
       }
     }
     if (opts.name) this.setLabel(opts.name, accent);

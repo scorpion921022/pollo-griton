@@ -9,6 +9,7 @@
   </head>
   <body>
     <main id="app">
+      <video id="camera-bg" autoplay playsinline muted aria-hidden="true"></video>
       <canvas id="game-canvas" aria-label="Chicken Scream"></canvas>
 
       <!-- ================= MENU ================= -->
@@ -30,6 +31,7 @@
           </div>
           <div class="menu-foot">
             <button class="chip" data-go="mic" id="mic-chip">🎤 <span id="mic-status">Configurar micrófono</span></button>
+            <button class="chip" id="cam-btn">📷 Cámara</button>
             <button class="chip" id="mute-btn">🔊 Sonido</button>
           </div>
           <p class="warn" id="secure-warn" hidden></p>
@@ -40,13 +42,19 @@
       <section class="screen" id="screen-mic" data-screen="mic" hidden>
         <div class="panel">
           <header class="panel-head"><button class="back" data-go="menu" aria-label="Volver">←</button><h2>Micrófono</h2></header>
-          <p class="muted">El pollo camina cuando hablas o cacareas (zona verde) y salta cuando gritas (zona amarilla). Cuanto más fuerte grites, más alto salta.</p>
-          <div class="meter big-meter" id="mic-meter">
+          <p class="muted">El pollo camina cuando hablas o cacareas (zona verde) y salta cuando gritas (zona amarilla). Pulsa <b>Calibrar silencio</b> en silencio, o mueve la <b>línea de umbral</b> (zona rayada) justo por encima del ruido de tu sala: lo que quede por debajo se ignora.</p>
+          <div class="meter big-meter gated" id="mic-meter" title="Toca o arrastra para fijar el umbral">
+            <div class="meter-zone noise"></div>
             <div class="meter-zone walk"></div>
             <div class="meter-zone jump"></div>
             <div class="meter-fill"></div>
             <span class="meter-label l1">camina</span><span class="meter-label l2">¡salta!</span>
+            <div class="meter-gate"><span>umbral</span></div>
           </div>
+          <label class="field">
+            <span>🔇 Umbral de ruido <b class="gate-value">12%</b> <small class="muted">— los sonidos por debajo de la línea se ignoran</small></span>
+            <input type="range" class="gate-range" min="0" max="0.7" step="0.01" value="0.12" />
+          </label>
           <div class="row">
             <button class="btn" id="mic-enable">🎤 Activar micrófono</button>
             <button class="btn alt" id="mic-calibrate">🤫 Calibrar silencio</button>
@@ -136,6 +144,7 @@
           <div class="hud-pill" id="hud-dist" hidden>📏 0 m</div>
           <button class="hud-btn" id="pause-btn" aria-label="Pausa">❚❚</button>
         </div>
+        <div class="hud-big" id="hud-big" hidden>0</div>
         <div class="race-bar" id="race-bar" hidden><div class="race-track"></div></div>
         <div class="hud-meter meter" id="hud-meter">
           <div class="meter-zone walk"></div>
@@ -155,6 +164,17 @@
       <div class="overlay" id="ov-pause" hidden>
         <div class="modal">
           <h2>Pausa</h2>
+          <label class="field">
+            <span>🔇 Umbral de ruido <b class="gate-value">12%</b></span>
+            <input type="range" class="gate-range" min="0" max="0.7" step="0.01" value="0.12" />
+          </label>
+          <div class="meter gated small-meter" id="pause-meter">
+            <div class="meter-zone noise"></div>
+            <div class="meter-zone walk"></div>
+            <div class="meter-zone jump"></div>
+            <div class="meter-fill"></div>
+            <div class="meter-gate"></div>
+          </div>
           <button class="btn big" data-act="resume">Continuar</button>
           <button class="btn alt" data-act="restart">Reiniciar</button>
           <button class="btn ghost" data-act="quit">Salir al menú</button>
@@ -173,6 +193,7 @@
       <div class="overlay" id="ov-over" hidden>
         <div class="modal">
           <h2 id="over-title">¡Pollo frito!</h2>
+          <p class="over-sub" id="over-sub"></p>
           <div class="big-number" id="over-dist">0 m</div>
           <p id="over-msg" class="muted"></p>
           <button class="btn big alt" data-act="restart">Otra vez</button>

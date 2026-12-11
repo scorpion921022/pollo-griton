@@ -1,5 +1,6 @@
 import { Sfx } from '../audio/Sfx';
 import { Voice } from '../audio/Voice';
+import { CameraBg } from './CameraBg';
 import { Game, type HudState, type RunResult } from '../game/Game';
 import { Net, type PeerState, type ResultRow, type RoomInfo, type RoomSummary } from '../net/Net';
 import { LEVELS } from '../world/levels';
@@ -36,6 +37,7 @@ export class App {
   private readonly sfx = new Sfx();
   private readonly voice = new Voice();
   private readonly net = new Net();
+  private readonly cam = new CameraBg();
   private readonly game: Game;
   private screen: Screen = 'menu';
   private progress: Progress;
@@ -85,6 +87,9 @@ export class App {
         '⚠️ Estás en una conexión <b>http</b> desde otro dispositivo: el navegador bloquea el micrófono. Abre la dirección <b>https://…:3443</b> que muestra el servidor (acepta el aviso del certificado), o juega con teclado/botones.';
     }
     // Re-acquire the mic silently if the user granted it before.
+    void navigator.permissions?.query({ name: 'camera' as PermissionName }).then((p) => {
+      if (p.state === 'granted' && this.cam.wanted) void this.ensureCamera(false);
+    }).catch(() => undefined);
     void navigator.permissions?.query({ name: 'microphone' as PermissionName }).then((p) => {
       if (p.state === 'granted') void this.enableMic(false);
     }).catch(() => undefined);
@@ -106,6 +111,25 @@ export class App {
     localStorage.setItem('cs.progress', JSON.stringify(this.progress));
   }
 
+  private keyLevel(): number {
+    let k = 0;
+    if (this.keyWalk || this.touchWalk) k = 0.32;
+    if (this.keyJumpHeld >= 0) k = 0.9;
+    return k;
+  }
+
+  private renderGate(): void {
+    const g = this.voice.settings.gate;
+    const toRaw = (t: number) => `${((g + t * (1 - g)) * 100).toFixed(1)}%`;
+    document.querySelectorAll<HTMLElement>('.meter.gated').forEach((m) => {
+      m.style.setProperty('--gate', `${g * 100}%`);
+      m.style.setProperty('--walk', toRaw(TUNING.walkThreshold));
+      m.style.setProperty('--jump', toRaw(TUNING.jumpThreshold));
+    });
+    document.querySelectorAll<HTMLInputElement>('.gate-range').forEach((r) => (r.value = String(g)));
+    document.querySelectorAll<HTMLElement>('.gate-value').forEach((v) => (v.textContent = `${Math.round(g * 100)}%`));
+  }
+
   private inputLevel(): number {
     let k = 0;
     if (this.keyWalk || this.touchWalk) k = 0.32;
@@ -123,7 +147,12 @@ export class App {
     if (this.keyJumpHeld >= 0) this.keyJumpHeld += dt;
     const lv = this.inputLevel();
     const pct = `${Math.round(lv * 100)}%`;
-    if (this.screen === 'mic') ($('#mic-meter .meter-fill')).style.width = pct;
+    if (this.screen === 'mic' || !$('#ov-pause').hidden) {
+      // Calibration meters show the RAW volume so you can put the threshold above room noise.
+      const rawPct = `${Math.round(Math.max(this.voice.raw, this.keyLevel()) * 100)}%`;
+      ($('#mic-meter .meter-fill')).style.width = rawPct;
+      ($('#pause-meter .meter-fill')).style.width = rawPct;
+    }
     if (this.screen === 'play') ($('#hud-meter .meter-fill')).style.width = pct;
     requestAnimationFrame(this.uiTick);
   };
@@ -185,6 +214,21 @@ export class App {
         this.show(el.dataset.go as Screen);
       }),
     );
+    const camBtn = $('#cam-btn');
+    const renderCam = () => {
+      camBtn.textContent = this.cam.wanted ? '📷 Cámara: sí' : '📷 Cámara: no';
+      camBtn.classList.toggle('ok', this.cam.active);
+    };
+    renderCam();
+    camBtn.addEventListener('click', async () => {
+      this.cam.setWanted(!this.cam.wanted);
+      if (this.cam.wanted) await this.ensureCamera(true);
+      else {
+        this.cam.stop();
+        this.game.setCameraMode(false);
+      }
+      renderCam();
+    });
     const mute = $('#mute-btn');
     const renderMute = () => (mute.textContent = this.sfx.muted ? '🔇 Sin sonido' : '🔊 Sonido');
     renderMute();
@@ -205,6 +249,28 @@ export class App {
       this.voice.save();
       renderSens();
     });
+    document.querySelectorAll<HTMLInputElement>('.gate-range').forEach((r) =>
+      r.addEventListener('input', () => {
+        this.voice.setGate(Number(r.value));
+        this.renderGate();
+      }),
+    );
+    // Tap or drag directly on the meter to place the threshold line.
+    document.querySelectorAll<HTMLElement>('.meter.gated').forEach((m) => {
+      const set = (e: PointerEvent) => {
+        const rect = m.getBoundingClientRect();
+        this.voice.setGate((e.clientX - rect.left) / rect.width);
+        this.renderGate();
+      };
+      m.addEventListener('pointerdown', (e) => {
+        m.setPointerCapture(e.pointerId);
+        set(e);
+      });
+      m.addEventListener('pointermove', (e) => {
+        if (m.hasPointerCapture(e.pointerId)) set(e);
+      });
+    });
+    this.renderGate();
     $('#mic-enable').addEventListener('click', () => void this.enableMic(true));
     $('#mic-calibrate').addEventListener('click', async () => {
       if (!(await this.enableMic(true))) return;
@@ -214,7 +280,8 @@ export class App {
       await this.voice.calibrate();
       b.disabled = false;
       b.textContent = '🤫 Calibrar silencio';
-      this.toast('¡Listo! Ruido de fondo medido.');
+      this.renderGate();
+      this.toast(`¡Listo! Umbral fijado en ${Math.round(this.voice.settings.gate * 100)}%. Ajústalo si hace falta.`);
     });
   }
 
@@ -230,6 +297,19 @@ export class App {
     $('#mic-chip').classList.toggle('ok', ok);
     $('#mic-enable').textContent = ok ? '✅ Micrófono activo' : '🎤 Activar micrófono';
     return ok;
+  }
+
+  private async ensureCamera(showErrors: boolean): Promise<void> {
+    if (!this.cam.wanted) return;
+    const ok = await this.cam.start();
+    this.game.setCameraMode(ok);
+    $('#cam-btn').classList.toggle('ok', ok);
+    if (!ok && showErrors) this.toast(this.cam.error, 4000);
+  }
+
+  private async prepareDevices(): Promise<void> {
+    this.sfx.unlock();
+    await Promise.all([this.voice.enabled ? Promise.resolve(true) : this.enableMic(false), this.ensureCamera(false)]);
   }
 
   /* ----------------------------- levels ----------------------------- */
@@ -256,7 +336,7 @@ export class App {
   private async startLevel(id: number): Promise<void> {
     this.sfx.unlock();
     this.sfx.click();
-    if (!this.voice.enabled) await this.enableMic(false);
+    await this.prepareDevices();
     this.currentLevel = id;
     this.inMatch = false;
     this.game.clearRemotes();
@@ -312,7 +392,7 @@ export class App {
   private async startEndless(): Promise<void> {
     this.sfx.unlock();
     this.sfx.click();
-    if (!this.voice.enabled) await this.enableMic(false);
+    await this.prepareDevices();
     this.inMatch = false;
     this.game.clearRemotes();
     this.game.loadEndless(Math.floor(Math.random() * 1e9));
@@ -344,7 +424,8 @@ export class App {
       /* offline */
     }
     window.setTimeout(() => {
-      $('#over-title').textContent = isBest ? '¡Récord!' : '¡Pollo frito!';
+      $('#over-title').textContent = isBest ? '¡Récord!' : r.cause === 'fall' ? '¡Muy callado... moriste!' : '¡Auch, pinchado!';
+      $('#over-sub').textContent = r.cause === 'fall' ? '¡Haz más ruido para sobrevivir!' : '¡Salta por encima de las bolas!';
       $('#over-dist').textContent = `${r.distance} m`;
       $('#over-msg').textContent = msg + (r.eggs ? ` · 🥚 ${r.eggs}` : '');
       $('#ov-over').hidden = false;
@@ -443,7 +524,10 @@ export class App {
     }
     $('#hud-time').hidden = h.mode === 'endless';
     $('#hud-time').textContent = `⏱ ${fmtTime(h.time)}`;
-    $('#hud-dist').hidden = h.mode !== 'endless';
+    $('#hud-dist').hidden = true;
+    const big = $('#hud-big');
+    big.hidden = h.mode !== 'endless';
+    big.textContent = String(h.distance);
     $('#hud-dist').textContent = `📏 ${h.distance} m`;
     $('#spectate').hidden = !h.spectating;
     const bar = $('#race-bar');
@@ -560,8 +644,7 @@ export class App {
     $('#refresh-rooms').addEventListener('click', () => this.net.send('listRooms'));
     $('#lobby-leave').addEventListener('click', () => this.leaveMatch());
     $('#lobby-start').addEventListener('click', async () => {
-      this.sfx.unlock();
-      if (!this.voice.enabled) await this.enableMic(false);
+      await this.prepareDevices();
       this.net.send('start');
     });
     $('#lobby-mode-seg').querySelectorAll<HTMLButtonElement>('button').forEach((b) =>
@@ -641,6 +724,7 @@ export class App {
   private startMatch(room: RoomInfo, countdown: number): void {
     this.room = room;
     this.inMatch = true;
+    void this.ensureCamera(false);
     this.game.clearRemotes();
     if (room.mode === 'race') {
       this.currentLevel = room.level;
