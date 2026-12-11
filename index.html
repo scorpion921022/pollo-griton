@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#ffc94d" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐔</text></svg>" />
+    <title>Chicken Scream</title>
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="game-canvas" aria-label="Chicken Scream"></canvas>
+
+      <!-- ================= MENU ================= -->
+      <section class="screen" id="screen-menu" data-screen="menu">
+        <div class="menu-card">
+          <h1 class="logo"><span>CHICKEN</span><b>SCREAM!</b></h1>
+          <p class="tagline">Habla para caminar · <strong>¡GRITA</strong> para saltar!</p>
+          <div class="profile">
+            <label class="field">
+              <span>Tu nombre</span>
+              <input id="name-input" maxlength="14" autocomplete="off" placeholder="Pollito" />
+            </label>
+            <div class="swatches" id="swatches" role="radiogroup" aria-label="Color"></div>
+          </div>
+          <div class="menu-buttons">
+            <button class="btn big" data-go="levels"><i>🏁</i>Niveles</button>
+            <button class="btn big alt" data-go="endless"><i>♾️</i>Infinito</button>
+            <button class="btn big purple" data-go="mp"><i>🐔</i>Multijugador</button>
+          </div>
+          <div class="menu-foot">
+            <button class="chip" data-go="mic" id="mic-chip">🎤 <span id="mic-status">Configurar micrófono</span></button>
+            <button class="chip" id="mute-btn">🔊 Sonido</button>
+          </div>
+          <p class="warn" id="secure-warn" hidden></p>
+        </div>
+      </section>
+
+      <!-- ================= MIC ================= -->
+      <section class="screen" id="screen-mic" data-screen="mic" hidden>
+        <div class="panel">
+          <header class="panel-head"><button class="back" data-go="menu" aria-label="Volver">←</button><h2>Micrófono</h2></header>
+          <p class="muted">El pollo camina cuando hablas o cacareas (zona verde) y salta cuando gritas (zona amarilla). Cuanto más fuerte grites, más alto salta.</p>
+          <div class="meter big-meter" id="mic-meter">
+            <div class="meter-zone walk"></div>
+            <div class="meter-zone jump"></div>
+            <div class="meter-fill"></div>
+            <span class="meter-label l1">camina</span><span class="meter-label l2">¡salta!</span>
+          </div>
+          <div class="row">
+            <button class="btn" id="mic-enable">🎤 Activar micrófono</button>
+            <button class="btn alt" id="mic-calibrate">🤫 Calibrar silencio</button>
+          </div>
+          <label class="field">
+            <span>Sensibilidad <b id="sens-value">100%</b></span>
+            <input type="range" id="sens" min="0.5" max="2.2" step="0.05" value="1" />
+          </label>
+          <p class="warn" id="mic-error" hidden></p>
+          <p class="muted small">Sin micrófono: <kbd>→</kbd>/<kbd>D</kbd> caminar · <kbd>Espacio</kbd>/<kbd>↑</kbd> saltar (mantén para saltar más). En móvil aparecen botones táctiles.</p>
+        </div>
+      </section>
+
+      <!-- ================= LEVELS ================= -->
+      <section class="screen" id="screen-levels" data-screen="levels" hidden>
+        <div class="panel wide">
+          <header class="panel-head"><button class="back" data-go="menu" aria-label="Volver">←</button><h2>Niveles</h2><span class="muted" id="egg-total"></span></header>
+          <div class="level-grid" id="level-grid"></div>
+        </div>
+      </section>
+
+      <!-- ================= ENDLESS ================= -->
+      <section class="screen" id="screen-endless" data-screen="endless" hidden>
+        <div class="panel">
+          <header class="panel-head"><button class="back" data-go="menu" aria-label="Volver">←</button><h2>Modo infinito</h2></header>
+          <div class="best-box"><span>Tu récord</span><strong id="endless-best">0 m</strong></div>
+          <button class="btn big alt" id="endless-play"><i>♾️</i>¡Jugar!</button>
+          <h3>🏆 Récords del servidor</h3>
+          <ol class="records" id="records-list"><li class="muted">Cargando…</li></ol>
+        </div>
+      </section>
+
+      <!-- ================= MULTIPLAYER ================= -->
+      <section class="screen" id="screen-mp" data-screen="mp" hidden>
+        <div class="panel wide">
+          <header class="panel-head"><button class="back" data-go="menu" aria-label="Volver">←</button><h2>Multijugador</h2><span class="net-dot" id="net-dot" title="Conexión"></span></header>
+          <div class="mp-cols">
+            <div>
+              <h3>Crear sala</h3>
+              <div class="seg" id="create-mode">
+                <button data-mode="race" class="on">🏁 Carrera</button>
+                <button data-mode="endless">♾️ Infinito</button>
+              </div>
+              <label class="field" id="create-level-field">
+                <span>Nivel</span>
+                <select id="create-level"></select>
+              </label>
+              <button class="btn big purple" id="create-room">Crear sala</button>
+              <h3>Unirse con código</h3>
+              <div class="row">
+                <input id="join-code" maxlength="4" placeholder="ABCD" autocomplete="off" />
+                <button class="btn" id="join-btn">Entrar</button>
+              </div>
+            </div>
+            <div>
+              <h3>Salas abiertas en esta red <button class="chip tiny" id="refresh-rooms">↻</button></h3>
+              <ul class="room-list" id="room-list"><li class="muted">Buscando salas…</li></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= LOBBY ================= -->
+      <section class="screen" id="screen-lobby" data-screen="lobby" hidden>
+        <div class="panel">
+          <header class="panel-head"><button class="back" id="lobby-leave" aria-label="Salir">←</button><h2>Sala <span class="code" id="lobby-code">----</span></h2></header>
+          <p class="muted" id="lobby-mode"></p>
+          <ul class="players" id="lobby-players"></ul>
+          <div id="lobby-host">
+            <div class="seg" id="lobby-mode-seg">
+              <button data-mode="race">🏁 Carrera</button>
+              <button data-mode="endless">♾️ Infinito</button>
+            </div>
+            <label class="field" id="lobby-level-field"><span>Nivel</span><select id="lobby-level"></select></label>
+            <button class="btn big" id="lobby-start">¡Empezar!</button>
+          </div>
+          <p class="muted" id="lobby-wait">Esperando a que el anfitrión empiece…</p>
+        </div>
+      </section>
+
+      <!-- ================= HUD ================= -->
+      <section id="hud" hidden>
+        <div class="hud-top">
+          <div class="hud-pill" id="hud-title">Nivel</div>
+          <div class="hud-pill" id="hud-eggs">🥚 0/3</div>
+          <div class="hud-pill" id="hud-time">⏱ 0:00</div>
+          <div class="hud-pill" id="hud-dist" hidden>📏 0 m</div>
+          <button class="hud-btn" id="pause-btn" aria-label="Pausa">❚❚</button>
+        </div>
+        <div class="race-bar" id="race-bar" hidden><div class="race-track"></div></div>
+        <div class="hud-meter meter" id="hud-meter">
+          <div class="meter-zone walk"></div>
+          <div class="meter-zone jump"></div>
+          <div class="meter-fill"></div>
+          <span class="meter-icon">🎤</span>
+        </div>
+        <div class="spectate" id="spectate" hidden>👀 Eliminado: mirando a los demás…</div>
+      </section>
+      <div id="touch" hidden>
+        <button class="touch-btn" id="touch-walk">🐾<small>caminar</small></button>
+        <button class="touch-btn jump" id="touch-jump">📢<small>saltar</small></button>
+      </div>
+
+      <!-- ================= OVERLAYS ================= -->
+      <div class="countdown" id="countdown" hidden></div>
+      <div class="overlay" id="ov-pause" hidden>
+        <div class="modal">
+          <h2>Pausa</h2>
+          <button class="btn big" data-act="resume">Continuar</button>
+          <button class="btn alt" data-act="restart">Reiniciar</button>
+          <button class="btn ghost" data-act="quit">Salir al menú</button>
+        </div>
+      </div>
+      <div class="overlay" id="ov-win" hidden>
+        <div class="modal">
+          <h2>¡Nivel superado!</h2>
+          <div class="eggs-big" id="win-eggs"></div>
+          <div class="stats" id="win-stats"></div>
+          <button class="btn big" data-act="next" id="win-next">Siguiente nivel →</button>
+          <button class="btn alt" data-act="restart">Repetir</button>
+          <button class="btn ghost" data-act="levels">Niveles</button>
+        </div>
+      </div>
+      <div class="overlay" id="ov-over" hidden>
+        <div class="modal">
+          <h2 id="over-title">¡Pollo frito!</h2>
+          <div class="big-number" id="over-dist">0 m</div>
+          <p id="over-msg" class="muted"></p>
+          <button class="btn big alt" data-act="restart">Otra vez</button>
+          <button class="btn ghost" data-act="quit">Menú</button>
+        </div>
+      </div>
+      <div class="overlay" id="ov-results" hidden>
+        <div class="modal">
+          <h2>🏆 Resultados</h2>
+          <ol class="results" id="results-list"></ol>
+          <button class="btn big" id="results-lobby">Volver a la sala</button>
+          <button class="btn ghost" id="results-leave">Salir</button>
+        </div>
+      </div>
+      <div class="toast" id="toast" hidden></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

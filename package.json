@@ -1,0 +1,36 @@
+{
+  "name": "pollo-griton",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "server": "node server/index.js",
+    "build": "tsc && vite build",
+    "start": "node server/index.js",
+    "lan": "npm run build && node server/index.js",
+    "test": "playwright test --trace off",
+    "inspect:canvas": "node scripts/inspect-threejs-canvas.mjs",
+    "verify:levels": "esbuild tests/tools/solve-levels.ts --bundle --platform=node --outfile=node_modules/.cache/solve-levels.cjs --log-level=warning && node node_modules/.cache/solve-levels.cjs",
+    "verify:endless": "esbuild tests/tools/solve-endless.ts --bundle --platform=node --outfile=node_modules/.cache/solve-endless.cjs --log-level=warning && node node_modules/.cache/solve-endless.cjs"
+  },
+  "dependencies": {
+    "selfsigned": "^2.4.1",
+    "three": "^0.184.0",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.60.0",
+    "@types/node": "^25.9.0",
+    "@types/pngjs": "^6.0.5",
+    "@types/three": "^0.184.1",
+    "esbuild": "^0.28.2",
+    "pngjs": "^7.0.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.13"
+  },
+  "description": "Chicken Scream: juego de plataformas controlado con la voz",
+  "engines": {
+    "node": ">=18"
+  }
+}
